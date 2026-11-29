@@ -57,10 +57,11 @@ svg{width:100%;height:auto;display:block}
 <datalist id="exl"></datalist>
 </main>
 <script>
-var KEY="gymlog.v1",data=[],tab="train",sel=null,plans=[],plan=null,editId=null;
+var KEY="gymlog.v1",data=[],tab="train",sel=null,plans=[],plan=null,editId=null,notes={};
 try{data=JSON.parse(localStorage.getItem(KEY)||"[]")||[]}catch(e){data=[]}
 try{plans=JSON.parse(localStorage.getItem("gymplans.v1")||"[]")||[]}catch(e){plans=[]}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem("gymplans.v1",JSON.stringify(plans))}catch(e){}}
+try{notes=JSON.parse(localStorage.getItem("gymnotes.v1")||"{}")||{}}catch(e){notes={}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem("gymplans.v1",JSON.stringify(plans));localStorage.setItem("gymnotes.v1",JSON.stringify(notes))}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function fd(s){var p=s.split("-");return p[2]+"."+p[1]+"."}
@@ -87,7 +88,7 @@ function planBlock(){
   if(!p)return h;
   p.exs.forEach(function(n,i){
     var ls=lastSets(n),info=ls.length?'Letztes Mal: '+ls.map(function(e){return nf(e.kg)+' kg × '+e.reps}).join(', '):'Noch keine Daten';
-    h+='<div class="card" style="margin-bottom:10px"><div class="ex">'+esc(n)+'</div><div class="last">'+info+'</div>';
+    h+='<div class="card" style="margin-bottom:10px"><div class="ex">'+esc(n)+'</div><div class="last">'+info+'</div><input class="nt" data-n="'+esc(n)+'" placeholder="Einstellung / Notiz (z. B. Sitz 4, Lehne 3)" aria-label="Einstellung für '+esc(n)+'" value="'+esc(notes[n]||'')+'" style="font-size:15px;padding:9px 10px;margin-top:8px">';
     for(var s=0;s<3;s++){var q=ls[s];
       h+='<div class="sr" data-i="'+i+'"><span>'+(s+1)+'</span><input class="pk" type="number" inputmode="decimal" step="0.5" min="0" placeholder="kg" aria-label="Gewicht Satz '+(s+1)+'" value="'+(q?q.kg:ls.length?ls[ls.length-1].kg:'')+'"><input class="pr" type="number" inputmode="numeric" min="1" placeholder="Wdh." aria-label="Wiederholungen Satz '+(s+1)+'" value="'+(q?q.reps:'')+'"></div>'}
     h+='</div>'});
@@ -154,11 +155,12 @@ document.addEventListener("click",function(ev){
     if(!ex||isNaN(kg)||isNaN(rp)||kg<0||rp<1){alert("Bitte Übung, Gewicht und Wiederholungen ausfüllen.");return}
     data.push({id:Date.now(),date:today(),ex:ex,kg:kg,reps:rp});save();render();
     document.getElementById("ex").value=ex;document.getElementById("kg").value=kg;document.getElementById("rp").value=rp;return}
-  if(b.id==="exp"){var t=JSON.stringify({sets:data,plans:plans});try{navigator.clipboard.writeText(t).then(function(){alert("Daten kopiert. Füge sie z. B. in eine Notiz ein.")},function(){prompt("Daten kopieren:",t)})}catch(e){prompt("Daten kopieren:",t)}return}
-  if(b.id==="imp"){var s=prompt("Gesicherte Daten einfügen:");if(!s)return;try{var a=JSON.parse(s);if(Array.isArray(a)){data=a}else if(a&&Array.isArray(a.sets)){data=a.sets;plans=Array.isArray(a.plans)?a.plans:[]}else throw 0;save();render()}catch(e){alert("Die Daten konnten nicht gelesen werden.")}}
+  if(b.id==="exp"){var t=JSON.stringify({sets:data,plans:plans,notes:notes});try{navigator.clipboard.writeText(t).then(function(){alert("Daten kopiert. Füge sie z. B. in eine Notiz ein.")},function(){prompt("Daten kopieren:",t)})}catch(e){prompt("Daten kopieren:",t)}return}
+  if(b.id==="imp"){var s=prompt("Gesicherte Daten einfügen:");if(!s)return;try{var a=JSON.parse(s);if(Array.isArray(a)){data=a}else if(a&&Array.isArray(a.sets)){data=a.sets;plans=Array.isArray(a.plans)?a.plans:[];notes=a.notes&&typeof a.notes==="object"?a.notes:{}}else throw 0;save();render()}catch(e){alert("Die Daten konnten nicht gelesen werden.")}}
 });
 document.addEventListener("input",function(ev){
-  var t=ev.target;if(!t.classList||!t.classList.contains("pk"))return;
+  var t=ev.target;if(t.classList&&t.classList.contains("nt")){var nv=t.value.trim();if(nv)notes[t.dataset.n]=nv;else delete notes[t.dataset.n];save();return}
+  if(!t.classList||!t.classList.contains("pk"))return;
   var r=t.closest(".sr"),rows=t.closest(".card").querySelectorAll(".sr");
   if(r===rows[0]){for(var i=1;i<rows.length;i++){var k=rows[i].querySelector(".pk");if(!k.dataset.edited)k.value=t.value}}
   else t.dataset.edited="1"});
