@@ -11,9 +11,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#2f5bea">
 <style>
-:root{--bg:#eceff1;--card:#fff;--ink:#1b2025;--mute:#68737d;--line:#d9dee2;--acc:#2f5bea;--accink:#fff;--bad:#c23b3b;color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171a;--card:#1e2327;--ink:#eef1f3;--mute:#9aa5ae;--line:#323a40;--acc:#6c8cff;--accink:#0d1220;--bad:#ef7b7b}}
-:root[data-theme="dark"]{--bg:#14171a;--card:#1e2327;--ink:#eef1f3;--mute:#9aa5ae;--line:#323a40;--acc:#6c8cff;--accink:#0d1220;--bad:#ef7b7b}
+:root{--bg:#eceff1;--card:#fff;--ink:#1b2025;--mute:#68737d;--line:#d9dee2;--acc:#2f5bea;--acc2:#b45309;--accink:#fff;--bad:#c23b3b;color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171a;--card:#1e2327;--ink:#eef1f3;--mute:#9aa5ae;--line:#323a40;--acc:#6c8cff;--acc2:#f5a54a;--accink:#0d1220;--bad:#ef7b7b}}
+:root[data-theme="dark"]{--bg:#14171a;--card:#1e2327;--ink:#eef1f3;--mute:#9aa5ae;--line:#323a40;--acc:#6c8cff;--acc2:#f5a54a;--accink:#0d1220;--bad:#ef7b7b}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
@@ -44,7 +44,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px soli
 .empty{color:var(--mute);padding:8px 0}
 textarea{min-height:110px;resize:vertical}.sr{display:flex;gap:8px;align-items:center;margin-top:8px}.sr input{font-size:17px;padding:9px 10px;min-width:0}.sr span{color:var(--mute);font-size:13px;width:14px}.last{font-size:13px;color:var(--mute)}.plan p{margin:4px 0 10px;color:var(--mute);font-size:14px}.acts{display:flex;gap:8px}.acts button{border:1px solid var(--line);background:none;color:var(--ink);font:inherit;padding:7px 12px;border-radius:10px}
 .mini{display:flex;gap:10px;margin-top:20px}.mini button{flex:1;border:1px solid var(--line);background:none;color:var(--ink);font:inherit;padding:10px;border-radius:10px}
-svg{width:100%;height:auto;display:block}
+.legend{display:flex;gap:16px;justify-content:center;margin-top:10px;font-size:12px;color:var(--mute)}.legend span{display:flex;align-items:center;gap:6px}.legend i{display:inline-block;width:16px;border-top:3px solid var(--acc)}svg{width:100%;height:auto;display:block}
 </style></head><body><main>
 <h1>Gym-Log</h1>
 <div class="tabs" role="tablist">
@@ -113,18 +113,26 @@ function prog(){
   var ns=names();if(!ns.length)return '<p class="empty">Sobald du Sätze speicherst, siehst du hier deinen Fortschritt.</p>';
   if(!sel||ns.indexOf(sel)<0)sel=ns[0];
   var h='<div class="chips">'+ns.map(function(n){return '<button data-ex="'+esc(n)+'" aria-pressed="'+(n===sel)+'">'+esc(n)+'</button>'}).join("")+'</div>';
-  var l=data.filter(function(e){return e.ex===sel}),best=0,rm=0;
-  l.forEach(function(e){best=Math.max(best,e.kg);rm=Math.max(rm,e.kg*(1+e.reps/30))});
+  var l=data.filter(function(e){return e.ex===sel}),best=0,rm=0,maxReps=0,totReps=0,bestSet=null;
+  l.forEach(function(e){best=Math.max(best,e.kg);rm=Math.max(rm,e.kg*(1+e.reps/30));maxReps=Math.max(maxReps,e.reps);totReps+=e.reps;if(!bestSet||e.kg>bestSet.kg||(e.kg===bestSet.kg&&e.reps>bestSet.reps))bestSet=e});
   h+='<div class="card stats"><div><strong>'+nf(best)+'</strong><span>Bestes Gewicht (kg)</span></div><div><strong>'+nf(Math.round(rm*10)/10)+'</strong><span>Geschätztes 1RM (kg)</span></div><div><strong>'+l.length+'</strong><span>Sätze gesamt</span></div></div>';
+  h+='<div class="card stats"><div><strong>'+maxReps+'</strong><span>Max. Wiederholungen</span></div><div><strong>'+nf(bestSet.kg)+' × '+bestSet.reps+'</strong><span>Bester Satz (kg × Wdh.)</span></div><div><strong>'+totReps+'</strong><span>Wiederholungen gesamt</span></div></div>';
   var g=groupBy(l,function(e){return e.date}),ds=Object.keys(g).sort();
-  var pts=ds.map(function(d){return{d:d,v:Math.max.apply(null,g[d].map(function(e){return e.kg}))}});
+  var pts=ds.map(function(d){var b=null;g[d].forEach(function(e){if(!b||e.kg>b.kg||(e.kg===b.kg&&e.reps>b.reps))b=e});return{d:d,kg:b.kg,reps:b.reps}});
   if(pts.length<2){h+='<p class="empty">Für die Kurve brauchst du mindestens zwei Trainingstage mit dieser Übung.</p>';return h}
-  var W=320,H=170,P=28,mn=Math.min.apply(null,pts.map(function(p){return p.v})),mx=Math.max.apply(null,pts.map(function(p){return p.v})),rg=(mx-mn)||1;
-  var xy=pts.map(function(p,i){return[P+i*(W-2*P)/(pts.length-1),H-P-(p.v-mn)/rg*(H-2*P)]});
-  var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Höchstes Gewicht pro Trainingstag"><polyline fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round" points="'+xy.map(function(q){return q.join(",")}).join(" ")+'"/>';
-  xy.forEach(function(q,i){s+='<circle cx="'+q[0]+'" cy="'+q[1]+'" r="4" fill="var(--acc)"/>';if(i===0||i===xy.length-1||pts.length<=6)s+='<text x="'+q[0]+'" y="'+(q[1]-9)+'" text-anchor="middle" font-size="11" fill="var(--ink)">'+nf(pts[i].v)+'</text>'});
+  var W=320,H=190,P=34,kMn=Math.min.apply(null,pts.map(function(p){return p.kg})),kMx=Math.max.apply(null,pts.map(function(p){return p.kg})),kRg=(kMx-kMn)||1;
+  var rMn=Math.min.apply(null,pts.map(function(p){return p.reps})),rMx=Math.max.apply(null,pts.map(function(p){return p.reps})),rRg=(rMx-rMn)||1;
+  var X=function(i){return P+i*(W-2*P)/(pts.length-1)},Yk=function(v){return H-P-(v-kMn)/kRg*(H-2*P)},Yr=function(v){return H-P-(v-rMn)/rRg*(H-2*P)};
+  var kp=pts.map(function(p,i){return[X(i),Yk(p.kg)]}),rp=pts.map(function(p,i){return[X(i),Yr(p.reps)]});
+  var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Bestes Gewicht und zugehörige Wiederholungen pro Trainingstag">';
+  s+='<polyline fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="'+kp.map(function(q){return q.join(",")}).join(" ")+'"/>';
+  s+='<polyline fill="none" stroke="var(--acc2)" stroke-width="2.5" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round" points="'+rp.map(function(q){return q.join(",")}).join(" ")+'"/>';
+  kp.forEach(function(q){s+='<circle cx="'+q[0]+'" cy="'+q[1]+'" r="4" fill="var(--acc)"/>'});
+  rp.forEach(function(q){s+='<circle cx="'+q[0]+'" cy="'+q[1]+'" r="3.5" fill="var(--acc2)"/>'});
+  pts.forEach(function(p,i){if(i===0||i===pts.length-1||pts.length<=6)s+='<text x="'+kp[i][0]+'" y="'+(kp[i][1]-9)+'" text-anchor="middle" font-size="11" fill="var(--ink)">'+nf(p.kg)+'×'+p.reps+'</text>'});
   s+='<text x="'+P+'" y="'+(H-8)+'" font-size="11" fill="var(--mute)">'+fd(pts[0].d)+'</text><text x="'+(W-P)+'" y="'+(H-8)+'" text-anchor="end" font-size="11" fill="var(--mute)">'+fd(pts[pts.length-1].d)+'</text></svg>';
-  return h+'<div class="card">'+s+'</div><p class="empty">Kurve: höchstes Gewicht pro Trainingstag.</p>'}
+  s+='<div class="legend"><span><i style="border-color:var(--acc)"></i>Gewicht (kg)</span><span><i style="border-color:var(--acc2);border-top-style:dashed"></i>Wiederholungen</span></div>';
+  return h+'<div class="card">'+s+'</div><p class="empty">Kurve: bestes Gewicht und zugehörige Wiederholungen pro Trainingstag.</p>'}
 function render(){
   var v=document.getElementById("v");
   v.innerHTML=tab==="train"?train():tab==="plans"?plansView():tab==="hist"?hist():prog();
